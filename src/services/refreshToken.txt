@@ -1,0 +1,236 @@
+You can achieve this using `useEffect`, `useState`, and `setTimeout` in React TypeScript.
+
+The idea is to:
+
+1. Retrieve the access token and refresh token from `localStorage`.
+2. Decode the access token to get its expiration time (`exp`).
+3. Calculate how much time is left before expiration.
+4. Schedule `refreshAccessToken()` to execute automatically, preferably 60 seconds before expiration.
+5. After refreshing, schedule another refresh using the new access token.
+
+## 1. Create your refresh function (TypeScript)
+
+You can put this in `auth.ts`:
+
+typescript
+
+```typescript
+interface RefreshResponse {
+    user: {
+        id: string;
+        email: string;
+        user_metadata: Record<string, any>;
+    };
+    session: {
+        access_token: string;
+        refresh_token: string;
+        token_type: string;
+        expires_in: number;
+    };
+}
+
+export async function refreshAccessToken(
+    refreshToken: string
+): Promise<RefreshResponse> {
+
+    const response = await fetch("http://localhost:8000/refresh", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            refresh_token: refreshToken
+        })
+    });
+
+    if (!response.ok) {
+        localStorage.removeItem("access_token");
+        localStorage.removeItem("refresh_token");
+
+        throw new Error("Session expired. Please log in again.");
+    }
+
+    const data: RefreshResponse = await response.json();
+
+    localStorage.setItem(
+        "access_token",
+        data.session.access_token
+    );
+
+    localStorage.setItem(
+        "refresh_token",
+        data.session.refresh_token
+    );
+
+    return data;
+}
+```
+
+## 2. Create a custom authentication hook
+
+This is where the automatic refreshing happens.
+
+Create `useAuth.ts`:
+
+typescript
+
+```typescript
+import { useEffect, useCallback } from "react";
+import { refreshAccessToken } from "./auth";
+
+export function useAuth() {
+
+    const logout = useCallback(() => {
+        localStorage.removeItem("access_token");
+        localStorage.removeItem("refresh_token");
+
+        window.location.href = "/login";
+    }, []);
+
+    useEffect(() => {
+
+        let timeoutId: ReturnType<typeof setTimeout>;
+
+        const scheduleRefresh = async () => {
+
+            const accessToken = localStorage.getItem("access_token");
+            const refreshToken = localStorage.getItem("refresh_token");
+
+            if (!accessToken || !refreshToken) {
+                return;
+            }
+
+            try {
+                // Decode JWT payload
+                const payload = JSON.parse(
+                    atob(accessToken.split(".")[1])
+                );
+
+                // JWT expiration is in seconds
+                const expirationTime = payload.exp * 1000;
+
+                // Refresh 60 seconds before expiration
+                const refreshTime = expirationTime - Date.now() - 60000;
+
+                if (refreshTime <= 0) {
+                    // Token is about to expire or already expired
+                    await refreshAccessToken(refreshToken);
+
+                    // Schedule another refresh with the new tokens
+                    scheduleRefresh();
+
+                    return;
+                }
+
+                // Schedule automatic refresh
+                timeoutId = setTimeout(async () => {
+                    try {
+                        await refreshAccessToken(refreshToken);
+
+                        // Schedule the next refresh
+                        scheduleRefresh();
+
+                    } catch (error) {
+                        console.error("Token refresh failed:", error);
+                        logout();
+                    }
+
+                }, refreshTime);
+
+            } catch (error) {
+                console.error("Authentication error:", error);
+                logout();
+            }
+        };
+
+        scheduleRefresh();
+
+        return () => {
+            clearTimeout(timeoutId);
+        };
+
+    }, [logout]);
+
+}
+```
+
+## 3. Use the hook in your App.tsx
+
+You only need to initialize the hook once in your application.
+
+tsx
+
+```tsx
+import { useAuth } from "./hooks/useAuth";
+
+function App() {
+
+    useAuth();
+
+    return (
+        <>
+            {/* Your application routes */}
+        </>
+    );
+}
+
+export default App;
+```
+
+## 4. How the automatic refresh works
+
+For example, suppose Supabase gives you an access token that expires in 1 hour.
+
+1. Login
+   12:00 PM
+   Supabase returns an access token valid for 1 hour.
+2. Automatic refresh scheduled
+   12:59 PM
+   Your `useEffect` schedules a refresh 60 seconds before expiration.
+3. Refresh executes
+   12:59 PM
+   Your frontend calls `/refresh` and receives new tokens.
+4. New refresh scheduled
+   Based on the new token expiration
+   The process repeats automatically.
+
+## 5. Important: Handle browser tab inactivity
+
+There is one additional thing I recommend.
+
+If a user leaves your application open in a background tab, the browser may delay `setTimeout()` execution.
+
+You should therefore also check the token when the user returns to the application.
+
+Add this inside your `useEffect`:
+
+typescript
+
+```typescript
+const handleVisibilityChange = () => {
+    if (document.visibilityState === "visible") {
+        clearTimeout(timeoutId);
+        scheduleRefresh();
+    }
+};
+
+document.addEventListener(
+    "visibilitychange",
+    handleVisibilityChange
+);
+
+return () => {
+    clearTimeout(timeoutId);
+
+    document.removeEventListener(
+        "visibilitychange",
+        handleVisibilityChange
+    );
+};
+```
+
+This replaces the cleanup section in the previous example; keep the listener registration inside the effect.
+
+One important improvement: For a production application, I'd recommend using Supabase's official JavaScript client (`@supabase/supabase-js`) to manage sessions and automatic token refresh instead of manually implementing token rotation. It already handles token persistence, refreshing, and session events.
+
+Since you're already using Supabase on your FastAPI backend, you can still keep FastAPI responsible for your custom application logic while letting the Supabase client manage authentication on the React frontend. This will help avoid refresh-token race conditions and session synchronization problems.

@@ -1,0 +1,562 @@
+In React, you can pass data from one page to another using `useNavigate()` from React Router. The simplest way is to pass data through the `state` option, then retrieve it on the destination page using `useLocation()`.
+
+## 1. Pass data from Page A to Page B
+
+For example, suppose you want to pass quest data from your `AddQuest` component to a `QuestDetails` page.
+
+First, import `useNavigate`:
+
+tsx
+```
+import { useNavigate } from "react-router-dom";
+
+function AddQuest() {
+  const navigate = useNavigate();
+
+  const handleSubmit = () => {
+    const quest = {
+      title: "Build a fintech application",
+      reward: 150000,
+      description: "Create a mobile banking application",
+    };
+
+    navigate("/quest-details", {
+      state: { quest },
+    });
+  };
+
+  return (
+    <button onClick={handleSubmit}>
+      View Quest
+    </button>
+  );
+}
+
+export default AddQuest;
+```
+
+What's happening?
+
+- `useNavigate()` gives you a function for navigating to another route.
+- `"/quest-details"` is the destination URL.
+- `state: { quest }` passes your quest object to the destination page.
+
+## 2. Receive the data on Page B
+
+Use `useLocation()` to access the data you passed.
+
+tsx
+```
+import { useLocation } from "react-router-dom";
+
+interface Quest {
+  title: string;
+  reward: number;
+  description: string;
+}
+
+function QuestDetails() {
+  const location = useLocation();
+
+  const quest = location.state?.quest as Quest | undefined;
+
+  if (!quest) {
+    return <p>No quest data found.</p>;
+  }
+
+  return (
+    <div>
+      <h1>{quest.title}</h1>
+      <p>Reward: ₦{quest.reward.toLocaleString()}</p>
+      <p>{quest.description}</p>
+    </div>
+  );
+}
+
+export default QuestDetails;
+```
+
+You can now access the properties using `quest.title`, `quest.reward`, and `quest.description`.
+
+## 3. Configure your routes
+
+Make sure both pages are registered in your React Router configuration.
+
+tsx
+```
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import AddQuest from "./pages/AddQuest";
+import QuestDetails from "./pages/QuestDetails";
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/add-quest" element={<AddQuest />} />
+        <Route path="/quest-details" element={<QuestDetails />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+export default App;
+```
+
+## 4. Other ways to pass data
+
+| Method | Example | Best for |
+| --- | --- | --- |
+| Navigation state | `navigate("/details", { state: { quest } })` | Passing objects between pages |
+| URL parameters | `/quests/123` | Passing an ID or identifier |
+| Query parameters | `/quests?category=design` | Filters and search values |
+| Context or a state store | Shared application state | Data needed across many pages |
+| API or database | Fetch quest by ID | Persistent data that must survive refreshes and direct links |
+
+### Important things to remember
+
+- Navigation state is not part of the URL. The destination can access it through `useLocation()`.
+- If a user refreshes the destination page, browser history navigation state may remain available, but you should not rely on it as your only source for data that must always be accessible.
+- For a quest that has been saved in your database, a common pattern is to navigate using its ID, such as `navigate(`/quests/$`)`, and fetch the quest on the details page.
+- Navigation state is useful for transferring temporary data, but it is not a substitute for saving data.
+
+For your quest application: if you're passing the title, reward, and description from `AddQuest` to another page immediately after creating a proposal, `navigate("/quest-details", { state: { quest } })` is a good starting point.
+--------------------------------------------------------------------------------------------------------
+
+In React, the best way to do this is to pass a callback function from the parent (`Home`) to the child (`AddQuest`) through props.
+
+When `AddQuest` executes the API request and receives the response, it calls that callback and passes the response to `Home`.
+
+The data flow looks like this:
+
+## Home (Parent)
+
+Defines a callback to receive the API response
+
+Pass callback as a prop
+
+`onQuestCreated={handleQuestCreated}`
+
+## AddQuest (Child)
+
+Executes API request and receives response
+
+Calls the callback with the response
+
+`onQuestCreated(response)`
+
+## Home updates its state
+
+The parent can display, store, or navigate using the response
+
+## Step 1: Define the callback in `Home.tsx`
+
+The parent creates a state variable to store the response and a function to receive it.
+
+tsx
+```
+import { useState } from "react";
+import AddQuest from "./AddQuest";
+
+interface Quest {
+  id: string;
+  title: string;
+  reward: number;
+  description: string;
+}
+
+function Home() {
+  const [createdQuest, setCreatedQuest] =
+    useState<Quest | null>(null);
+
+  const handleQuestCreated = (quest: Quest) => {
+    setCreatedQuest(quest);
+
+    console.log("Response received in Home:", quest);
+  };
+
+  return (
+    <div>
+      <AddQuest onQuestCreated={handleQuestCreated} />
+
+      {createdQuest && (
+        <div>
+          <h2>{createdQuest.title}</h2>
+          <p>Reward: ₦{createdQuest.reward.toLocaleString()}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default Home;
+```
+
+Here, `handleQuestCreated` is the function that `AddQuest` will call after the API request succeeds.
+
+## Step 2: Update `AddQuestProps`
+
+In your `../../utils/types` file, add the callback to the props interface.
+
+tsx
+```
+export interface AddQuestProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onQuestCreated: (quest: Quest) => void;
+}
+
+export interface Quest {
+  id: string;
+  title: string;
+  reward: number;
+  description: string;
+}
+```
+
+Adjust the `Quest` fields to match the actual structure returned by your API.
+
+## Step 3: Call the callback in `AddQuest.tsx`
+
+Receive the callback through props, then call it with the API response.
+
+tsx
+```
+import React, { useState } from "react";
+import type { AddQuestProps } from "../../utils/types";
+
+const AddQuest: React.FC<AddQuestProps> = ({
+  isOpen,
+  onClose,
+  onQuestCreated,
+}) => {
+  const [loading, setLoading] = useState(false);
+
+  const handleProposal = async () => {
+    try {
+      setLoading(true);
+
+      const response = await fetch("/api/quests", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title: "Build a fintech application",
+          reward: 150000,
+          description: "Create a mobile banking application",
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to create quest");
+      }
+
+      const data = await response.json();
+
+      // Send the API response to the parent.
+      onQuestCreated(data);
+
+      onClose();
+    } catch (error) {
+      console.error("Error creating quest:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={handleProposal}
+      disabled={loading}
+    >
+      {loading ? "Creating..." : "Create Proposal"}
+    </button>
+  );
+};
+
+export default AddQuest;
+```
+
+The `/api/quests` URL and request body above are examples. Replace them with your actual API endpoint and the values from your form.
+
+## Step 4: Understand the key line
+
+This is the most important part of the entire implementation:
+
+tsx
+```
+onQuestCreated(data);
+```
+
+Here's what happens:
+
+1. `AddQuest` sends the API request.
+2. The API returns a response.
+3. `data` contains the response body.
+4. `onQuestCreated(data)` calls the function defined in `Home`.
+5. `Home` updates its state with `setCreatedQuest(data)`.
+6. React re-renders `Home` with the updated data.
+
+One important distinction: You don't need `useNavigate` to pass this response to `Home`. Since `Home` is already the parent of `AddQuest`, a callback prop is the direct solution.
+
+If your actual goal is to refresh a list of quests in `Home` after creating a quest, you can use the same callback to trigger that refresh instead of storing just one created quest.
+---------------------------------------------------------------------------------------------------------------------
+You can integrate Paystack into a React app to accept payments for things like subscriptions, products, bookings, or services. The simplest approach is to use Paystack's React library to open a checkout popup when the user clicks a button.
+
+There are two common approaches:
+
+- Paystack Inline for React: Quick to set up; opens a payment popup.
+- Paystack's backend transaction API: More control; your server initializes the transaction and verifies the payment securely.
+
+For a real application, I recommend the second approach, especially if you're charging for orders or granting access to paid features.
+
+## 1. Get your Paystack API keys
+
+Create an account at [Paystack Dashboard](<https://dashboard.paystack.com/>).
+
+In your dashboard, find your API keys under the API settings.
+
+- Public key: Used in your React frontend. Test keys typically start with `pk_test_`.
+- Secret key: Used only on your backend. Test keys typically start with `sk_test_`.
+
+Never put your secret key in React code or a frontend `.env` variable prefixed with `VITE_` or `REACT_APP_`.
+
+## 2. Install the React package
+
+For a React project using npm, run:
+
+bash
+```
+npm install react-paystack
+```
+
+## 3. Create a simple payment button
+
+If you're using Vite, create a `.env` file in your project root:
+
+env
+```
+VITE_PAYSTACK_PUBLIC_KEY=pk_test_your_public_key
+```
+
+Restart your development server after adding the variable.
+
+Now update `src/App.jsx`:
+
+jsx
+```
+
+import { useState } from "react";
+import { PaystackButton } from "react-paystack";
+
+export default function App() {
+  const [email, setEmail] = useState("");
+
+  const config = {
+    reference: `ref_${Date.now()}`,
+    email,
+    amount: 5000 * 100, // ₦5,000 in kobo
+    publicKey: import.meta.env.VITE_PAYSTACK_PUBLIC_KEY,
+    currency: "NGN",
+    text: "Pay ₦5,000",
+    onSuccess: (response) => {
+      console.log("Payment reference:", response.reference);
+      alert("Payment submitted. Verifying payment...");
+    },
+    onClose: () => {
+      console.log("Checkout closed");
+    },
+  };
+
+  return (
+    <div style={{ padding: 30 }}>
+      <h2>Checkout</h2>
+
+      <label htmlFor="email">Email address</label>
+      <br />
+
+      <input
+        id="email"
+        type="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        placeholder="you@example.com"
+        required
+      />
+
+      <br />
+      <br />
+
+      <PaystackButton
+        {...config}
+        disabled={!email.trim()}
+      />
+    </div>
+  );
+}
+```
+
+This example uses the `react-paystack` package documented by Paystack. The amount is in the smallest currency unit, so ₦5,000 is `500000` kobo.
+
+Paystack Developer Documentation
+
++1
+
+## 4. Verify the payment on your backend
+
+Important: `onSuccess` is not sufficient proof that you should deliver a product or unlock a service. Your server must verify the transaction with Paystack before fulfilling the order.
+
+Paystack Developer Documentation
+
++1
+
+For example, if your backend uses Node.js and Express:
+
+Install the dependencies:
+
+bash
+```
+npm install express dotenv
+```
+
+Create a `.env` file on your backend:
+
+env
+```
+PAYSTACK_SECRET_KEY=sk_test_your_secret_key
+```
+
+Create an Express endpoint to verify the transaction:
+
+javascript
+```
+
+import express from "express";
+
+const app = express();
+app.use(express.json());
+
+app.post("/api/verify-payment", async (req, res) => {
+  try {
+    const { reference } = req.body;
+
+    if (!reference) {
+      return res.status(400).json({
+        message: "Reference is required",
+      });
+    }
+
+    const response = await fetch(
+      `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+        },
+      }
+    );
+
+    const result = await response.json();
+
+    if (
+      !response.ok ||
+      !result.status ||
+      result.data?.status !== "success"
+    ) {
+      return res.status(400).json({
+        message: "Payment could not be verified",
+      });
+    }
+
+    // Also check the expected amount, currency, and order
+    // against trusted server-side order records before fulfillment.
+
+    return res.json({
+      verified: true,
+      reference: result.data.reference,
+      amount: result.data.amount,
+      currency: result.data.currency,
+    });
+  } catch {
+    return res.status(500).json({
+      message: "Verification failed",
+    });
+  }
+});
+
+app.listen(3000, () => {
+  console.log("Server running on port 3000");
+});
+```
+
+This is a starting point. Before using it in production, authenticate the order owner, validate the expected amount and currency against your database, and prevent the same transaction from being fulfilled twice.
+
+Then call your backend from the React `onSuccess` callback:
+
+jsx
+```
+onSuccess: async (response) => {
+  const result = await fetch("/api/verify-payment", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      reference: response.reference,
+    }),
+  });
+
+  const data = await result.json();
+
+  if (result.ok && data.verified) {
+    alert("Payment verified successfully!");
+  } else {
+    alert("Payment could not be verified.");
+  }
+}
+```
+
+For production, also configure Paystack webhooks to handle successful transactions reliably, including cases where a user closes the browser before your frontend receives confirmation.
+
+Paystack Developer Documentation
+
++1
+
+## 5. Test before going live
+
+- Use your Paystack test public and secret keys.
+- Test successful payments, failed payments, and abandoned checkout sessions.
+- Confirm the backend verifies the actual amount and currency.
+- Switch to live keys only when you're ready to accept real payments.
+
+Official references:
+
+- [Paystack React integration guide](<https://paystack.com/docs/guides/accept_payments_on_your_react_app/>)
+- [Accept payments and configure checkout](<https://paystack.com/docs/payments/accept-payments/>)
+- [Transaction API and verification](<https://paystack.com/docs/api/transaction/>)
+
+One question: What backend are you using with React, if any?
+
+Your React setup
+
+Vite React Vite React
+
+Create React App
+
+Next.js
+
+Backend
+
+Node.js / Express Node.js / Express
+
+Laravel / PHP
+
+Django / Python
+
+Firebase / Supabase
+
+No backend yet
+
+ Show me my integration
