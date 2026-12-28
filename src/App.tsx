@@ -50,7 +50,7 @@ function App() {
   }
 
   return (
-    <BrowserRouter>
+    <BrowserRouter basename="/aetherguild">
       <Routes>
         {!user ? (
           <>
