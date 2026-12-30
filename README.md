@@ -1,75 +1,103 @@
-# React + TypeScript + Vite
+# AetherGuild
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+An RPG-gamified freelancing platform built for tech developers and clients in Nigeria. AetherGuild replaces the usual cold job-board grind with automated skill assessments, guild rankings, and quest-based project workflows.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Automated Onboarding & Assessment Engine: Evaluates incoming developers and assigns them an initial guild rank based on verified skills rather than just self-reported resumes.
+- RPG Ranking & Progression System: Earn XP, complete quests (client projects), and climb tiers as you deliver verified work.
+- Client Quest Board: Post project briefs with clear scope, milestones, and required developer ranks.
+- Developer Profiles: Showcase your current rank, completed quests, verified tech stack, and client ratings.
+- Milestone & Delivery Workflow: Structured tracking from quest acceptance through review and completion.
 
-## React Compiler
+## Tech Stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Frontend: [e.g., Next.js / React / TypeScript / Tailwind CSS]
+- Backend: [e.g., Python / FastAPI]
+- Database & Auth: [e.g., Supabase / PostgreSQL]
+- Deployment & Infra: [e.g., Render]
 
-## Expanding the ESLint configuration
+## Project Structure
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+aetherguild/
+├── frontend/          # Landing page, dashboard, and assessment UI
+├── docs/              # Architecture notes and specs
+├── .env.example       # Environment variable template
+└── README.md
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+backend/               # API, ranking logic, and assessment engine
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Getting Started
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Prerequisites
 
-```
+- Node.js 18+
+- Python 3.10+ (if running the backend locally)
+- Git
+- A Supabase / PostgreSQL instance (or local Docker setup)
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+### Installation
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+1. Clone the repository:
+   git clone https://github.com/Ghost-cyber27/aetherguild.git
+   cd aetherguild
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+2. Set up environment variables:
+   cp .env.example .env
+   Open .env and fill in your database URL, API keys, and auth secrets.
 
-```
+3. Install frontend dependencies:
+   cd frontend
+   npm install
+
+4. Install backend dependencies (if applicable):
+   cd ../backend
+   python -m venv venv
+   source venv/bin/activate
+   pip install -r requirements.txt
+
+### Running Locally
+
+Start the backend:
+   uvicorn main:app --reload
+
+Start the frontend:
+   npm run dev
+
+Visit http://localhost:3000 in your browser.
+
+## Environment Variables
+
+Replace these placeholders in your .env file:
+
+- DATABASE_URL=your_postgres_connection_string
+- NEXT_PUBLIC_API_URL=http://localhost:8000
+- NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
+- NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+
+## Roadmap
+
+- [x] Initial freelancer landing page
+- [x] Onboarding assessment engine
+- [ ] Full client quest creation and escrow workflow
+- [ ] Automated rank recalculation and seasonal leaderboards
+- [ ] Public developer guild profiles
+
+## Contributing
+
+Contributions, bug reports, and feature ideas are welcome.
+
+1. Fork the repository.
+2. Create a feature branch: git checkout -b feature/your-feature-name
+3. Commit your changes: git commit -m "Add your feature"
+4. Push to the branch: git push origin feature/your-feature-name
+5. Open a pull request.
+
+## License
+
+[MIT / Proprietary - specify your license here]
+
+## Author
+
+Isaac Nache Lekwot (Ghost-cyber27)
+DivisionOne
